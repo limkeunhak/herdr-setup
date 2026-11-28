@@ -8,7 +8,7 @@ macOS와 Windows(WSL2) 설치 방법이 따로 있습니다.
 
 | 기능 | 설명 |
 |---|---|
-| 에이전트 보드 (`herdr-board`) | Needs you / Working / Done / Idle 네 칸에 에이전트를 카드로 보여 줍니다. 하위 에이전트는 부모 카드 밑에 붙고, 카드마다 실제 작업 시간과 Claude Code 토큰 수가 나옵니다. 필터(이 공간만, 핀 고정만), 핀, 숨기기, 종료, 이름 바꾸기, OpenRig 팀원 상태와 팀 추가 창이 있습니다 |
+| 에이전트 보드 (`herdr-board`) | Needs you / Working / Done / Idle 네 칸에 에이전트를 카드로 보여 줍니다. 하위 에이전트는 부모 카드 밑에 붙고, 카드마다 실제 작업 시간이 나옵니다. 필터(이 공간만, 핀 고정만), 핀, 숨기기, 종료, 이름 바꾸기, OpenRig 팀원 상태와 팀 추가 창이 있습니다 |
 | Spaces 패널 (`my-spaces`) | Herdr 기본 Spaces 패널에 OpenRig 팀 공간 "rig" 표시와 "Add an OpenRig team" 버튼을 더합니다. Spaces 제목 옆 `+`를 누르면 폴더 선택 창이 떠서, 고른 폴더를 작업 디렉토리로 새 공간을 만듭니다(취소하면 아무것도 안 생김). 설치할 때 그 컴퓨터의 Herdr에서 복제해 `my-spaces.patch.json`을 적용합니다(Herdr 코드는 이 저장소에 없음) |
 | 파일 패널 (`my-files`) | Herdr 기본 Files 패널에서 YAML 파일(`.yaml`/`.yml`, 4000줄 이하)을 키·값·문자열·숫자·true/null·앵커·태그·주석으로 나눠 색칠합니다(Herdr 기본 YAML 문법은 키와 값을 같은 색으로 칠함). 마우스로 끌어 선택(두 번 클릭은 단어, 세 번은 줄, Shift+클릭은 범위 늘리기)하고 `⌘C`로 복사, `⌘A`로 전체 선택합니다. 접기는 없습니다. 설치할 때 그 컴퓨터의 Herdr에서 복제해 `my-files.patch.json`과 `my-files/yaml-view.js`를 적용합니다 |
 | 탭 메모 (`tab-notes`) | 탭마다 따로 쓰는 마크다운 메모 패널. 탭을 닫으면 그 메모도 지워집니다. 설치는 되지만 `herdr-board` 레이아웃에는 넣지 않았습니다 |
@@ -71,7 +71,7 @@ Herdr 왼쪽 Spaces 제목 옆 겹친 사각형 버튼 → 팀의 **Add**를 누
 **구성:** Herdr 앱은 Windows에서 돕니다. Claude Code, OpenRig, tmux, 프로젝트는 WSL2(Ubuntu) 안에서 돕니다.
 Herdr는 WSL을 `wsl`이라는 다른 컴퓨터로 연결해서 그 안에 공간을 만듭니다.
 OpenRig는 macOS나 Linux와 tmux가 필요해서 어차피 WSL 안에서 돌아야 합니다.
-직접 띄우는 에이전트도 같은 곳에 두면 같은 도구, 같은 저장소, 같은 `~/.claude` 기록을 써서 보드의 상태와 토큰 표시가 맞습니다.
+직접 띄우는 에이전트도 같은 곳에 두면 같은 도구, 같은 저장소, 같은 `~/.claude` 기록을 써서 보드의 상태 표시가 맞습니다.
 
 > 2026-11-26 Windows 11 + WSL2 Ubuntu(herdr-core 0.1.22, Claude Code 2.1.332, OpenRig 0.7.23)에서 시험했습니다.
 > 보드 표시, 하위 에이전트 연결, Needs you 전환이 동작합니다. 점검 내용은 [`docs/check-2026-11-26.md`](docs/check-2026-11-26.md)에 있습니다.
@@ -107,7 +107,7 @@ powershell -ExecutionPolicy Bypass -File .\install-windows.ps1
 ```
 Herdr 설정 폴더를 찾아 맞는지 묻습니다. 폴더는 `herdr-app --help`의 마지막 `Home:` 줄로 찾고, 못 찾으면 `%USERPROFILE%\.config\herdr-app`를 씁니다.
 다른 곳이면 `-HerdrHome <폴더>`로 지정하세요.
-Mac 설치와 같은 일을 하고, 보드가 WSL에서 `rig`과 토큰 계산을 하도록 `herdr-board/config.js`를 `MACHINE = "wsl"`로 바꿉니다.
+Mac 설치와 같은 일을 하고, 보드가 WSL에서 `rig`을 실행하도록 `herdr-board/config.js`를 `MACHINE = "wsl"`로 바꿉니다.
 
 ### 4. OpenRig 팀 쓰기 (WSL)
 프로젝트는 `/mnt/c/...`가 아니라 WSL 안(예: `~/Projects/<프로젝트>`)에 두세요. 파일 감시, 속도, tmux 모두 그쪽이 낫습니다.
@@ -132,7 +132,7 @@ rig doctor
 ### Mac과 다른 점
 - Mac 전용 `cmd-…` 단축키는 옮기지 않습니다. Windows Herdr 기본 단축키에 Ctrl+B 두 줄만 더합니다. 오른쪽 Files 패널은 단축키 대신 터미널 위 `Hide Files` 버튼으로 숨깁니다.
 - 제목 표시줄이 없는 레이아웃이라, 창 최소화·최대화·닫기 버튼은 보드 맨 위 오른쪽에 나옵니다.
-- 보드는 `rig`과 토큰 계산(`python3`)을 `wsl` 쪽에서 실행합니다. 실패하면 토큰과 팀 목록만 비고 나머지는 동작합니다.
+- 보드는 `rig`을 `wsl` 쪽에서 실행합니다. 실패하면 팀 목록만 비고 나머지는 동작합니다.
 
 ---
 
@@ -144,6 +144,7 @@ rig doctor
   ```
   부모 카드 밑에 "from wsl/t2"처럼 붙어서 나옵니다. 처음 여는 폴더면 신뢰 확인 창 때문에 **Needs you** 칸에 먼저 뜨니, 보드에서 카드를 열어 승인하면 됩니다.
 - **부모 에이전트에 자동 입력되는 알림:** `hc run`으로 띄운 자식이 멈추거나 끝나면 hc가 부모 에이전트 입력창에 `<hc>t16 is blocked (permission)…` 같은 줄을 입력합니다. 원하지 않으면 `hc run --no-notify`로 띄우거나 `~/.config/herdr-core/config.toml`에 `notes = false`를 넣으세요.
+- **보드가 WSL을 부르는 주기:** OpenRig 팀원 상태는 15초마다 갱신합니다.
 - **`hc read`는 기본으로 화면만** 보여 줍니다. 지난 출력까지 보려면 `hc read <t> --lines 1000`처럼 줄 수를 주세요.
 - **OpenRig 팀원 상태:** Herdr는 tmux 안 Claude Code가 보내는 신호로 상태를 판단합니다. 그래서 창 크기가 바뀔 때 팀원이 잠깐 working→done으로 깜빡입니다. 보드 카드는 Herdr 상태를 쓰지 않아 영향이 없지만, 사이드바의 Done 표시와 "finished" 알림은 그대로 뜰 수 있습니다.
 - **보드의 팀원 Working 판단:** OpenRig(`rig ps`)는 Claude Code·Codex 팀원을 `running`/`idle`로만 알려 주고 `working`은 주지 않습니다. 그래서 보드가 약 5초마다 각 팀원 화면을 `hc read`로 읽어, 아래쪽에 `esc to interrupt`가 있거나 lead의 백그라운드 세션 목록에 `N working`이 있으면 Working으로 둡니다. OpenRig가 확인이 필요하다고 하면 Needs you입니다. 창이 보이지 않을 때는 확인하지 않고, 아주 짧은 작업은 놓칠 수 있습니다.

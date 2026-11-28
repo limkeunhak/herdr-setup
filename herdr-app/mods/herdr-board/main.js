@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { MACHINE } from "./config.js";
-import { agents, terminals, machines, spaces, panes, props, run, theme, shared, setShared, window, layout, settings, openOverlay, closeOverlay, hc, exec, appHome, checking, readTextFile } from "herdr";
+import { agents, terminals, machines, spaces, panes, props, run, theme, shared, setShared, window, layout, settings, openOverlay, closeOverlay, hc, exec, checking } from "herdr";
 
 // 1:05, 12:40, 1:02:09
 function clock(ms) {
@@ -16,16 +16,7 @@ const prefixOf = (address) => (address.includes("/") ? address.slice(0, address.
 const labelId = (k, key) => { const v = k.labels?.[key]; return v ? prefixOf(k.address) + v : null; };
 // exec on the OpenRig machine (this computer when MACHINE is null).
 const ON = { on: MACHINE };
-// Addresses as that machine's own hc knows them.
-const bare = (address) => address.slice(prefixOf(address).length);
 const delay = (cx, ms) => new Promise(r => cx.timer.after(ms, () => r()));
-
-// 950, 12.4k, 1.2M
-function tok(n) {
-  if (n < 1000) return String(n);
-  if (n < 1e6) return `${(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k`;
-  return `${(n / 1e6).toFixed(1)}M`;
-}
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -60,7 +51,7 @@ const toggle = (key, off, on, offLabel, onLabel) => {
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
     .on_click(() => setShared(key, now ? off : on));
 };
-const SCOPE = "herdr-board.scope", WHO = "herdr-board.agents", TOKENS = "herdr-board.tokens", HIDDEN = "herdr-board.hidden", SEATS = "herdr-board.seats";
+const SCOPE = "herdr-board.scope", WHO = "herdr-board.agents", HIDDEN = "herdr-board.hidden", SEATS = "herdr-board.seats";
 
 // Drops what an agent puts before its title: a status glyph or spinner and the separator
 // after it, and Codex's "[ ! ] " / "[ . ] " mark (same rule as the shipped agents list).
@@ -189,41 +180,11 @@ export default class Board extends View {
     cx.timer.every(1000, (cx) => {
       if (this.visibleWorking && window()?.visible !== false) cx.notify();
     });
-    // Claude Code token counts, from its transcripts (tokens.py), every 5s while shown.
-    this.tokens = {};
+    // OpenRig seat states (rig ps): runs a process on the agents' machine (WSL on Windows),
+    // so every 15 s while shown.
     if (checking()) return;
-    this.fetchTokens(cx);
-    cx.timer.every(5000, (cx) => { if (window()?.visible !== false) this.fetchTokens(cx); });
-  }
-
-  fetchTokens(cx) {
     this.fetchSeats(cx);
-    if (this.fetching) return;
-    const addrs = boardItems().filter(a => a.program?.key === "claude").map(a => a.address);
-    if (!addrs.length) { this.tokens = {}; if (Object.keys(shared(TOKENS) ?? {}).length) setShared(TOKENS, {}); return; }
-    this.fetching = true;
-    cx.spawn(async (cx) => {
-      try {
-        // The script runs where the agents run; its source goes along (python3 -c), so nothing
-        // has to be installed there. It gets bare addresses; answers are mapped back.
-        this.tokenSrc ??= await readTextFile(`${appHome()}/mods/herdr-board/tokens.py`);
-        const r = await exec("python3", ["-c", this.tokenSrc, ...addrs.map(bare)], { timeout: 20000, ...ON });
-        if (r.code === 0) {
-          const got = JSON.parse(r.stdout || "{}");
-          this.tokens = Object.fromEntries(addrs.filter(a => got[bare(a)] != null).map(a => [a, got[bare(a)]]));
-          // The header is another copy: hand it the counts, only when they change
-          // (setShared redraws every mod).
-          const text = JSON.stringify(this.tokens);
-          if (text !== JSON.stringify(shared(TOKENS) ?? {})) setShared(TOKENS, this.tokens);
-          cx.notify();
-        }
-        else console.log(`herdr-board tokens: ${r.stderr}`);
-      } catch (e) {
-        console.log(`herdr-board tokens: ${e}`);
-      } finally {
-        this.fetching = false;
-      }
-    });
+    cx.timer.every(15000, (cx) => { if (window()?.visible !== false) this.fetchSeats(cx); });
   }
 
   // OpenRig seat activity (only when some live terminal is a seat view), for seat panes
@@ -260,12 +221,6 @@ export default class Board extends View {
         this.fetchingSeats = false;
       }
     });
-  }
-
-  // "worked 3:12 · 405k tok": tokens only for Claude Code agents with a transcript.
-  usage(a) {
-    const n = this.tokens?.[a.address];
-    return n == null ? this.elapsed(a) : `${this.elapsed(a)} · ${tok(n)} tok`;
   }
 
   // The rename dialog (this mod opened as an overlay with role "rename").
@@ -392,7 +347,7 @@ export default class Board extends View {
           .on_mouse_down("left", (e, cx) => { if (e.click_count === 2) { cx.stop_propagation(); this.rename(a); } }).child(a.label))
         .child(h_flex().items_center().justify_between().gap(6).text_size(10).text_color(C.muted)
           .child(div().min_w(0).truncate().child(a.space_name))
-          .child(div().flex_none().text_color(a.status === "working" ? state.color : C.muted).child(this.usage(a)))));
+          .child(div().flex_none().text_color(a.status === "working" ? state.color : C.muted).child(this.elapsed(a)))));
   }
 
   // A sub-agent: a slim card hung under its parent by tree lines, indented one step per
@@ -424,7 +379,7 @@ export default class Board extends View {
           .child(h_flex().gap(6).items_center().text_size(9.5).text_color(C.muted)
             .child(div().min_w(0).truncate().child(underParent ? (a.program?.name ?? "Agent") : `↳ from ${a.parent}${a.space_name ? ` · ${a.space_name}` : ""}`))
             .child(div().flex_1())
-            .child(div().flex_none().text_color(a.status === "working" ? state.color : C.muted).child(this.usage(a))))));
+            .child(div().flex_none().text_color(a.status === "working" ? state.color : C.muted).child(this.elapsed(a))))));
   }
 
   // Idle cards can be hidden from the board (the agent keeps running). Hidden ones show,
@@ -660,9 +615,6 @@ export default class Board extends View {
     const active = spaces().find(s => s.active);
     const all = boardItems();
     const list = filtered(all, active);
-    const counts = shared(TOKENS) ?? {};
-    const known = list.filter(a => counts[a.address] != null);
-    const totalTokens = known.length ? known.reduce((n, a) => n + counts[a.address], 0) : null;
     const where = shared(SCOPE) === "space" ? `in ${active?.name ?? "this space"}` : `across ${spaces().length} spaces`;
     if (role === "header") return v_flex().size_full().bg(C.white).px(26).pl(this.lightsPadding()).justify_center().gap(12)
       .child(h_flex().items_center().gap(10)
@@ -679,11 +631,7 @@ export default class Board extends View {
           ["win-close", "mods/tabs/win-close.svg", "window.close"],
         ].map(([id, ic, cmd]) => div().id(id).size(28).flex().items_center().justify_center().rounded(6).text_color(C.muted)
           .hover(s => s.bg(id === "win-close" ? "#d05252" : C.raised).text_color(id === "win-close" ? "#ffffff" : C.ink))
-          .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run(cmd)).child(svg(ic).size(16))))))
-        // Tokens of the agents counted on the left (Claude Code only), as a pill.
-        .when(totalTokens != null, el => el.child(h_flex().h(22).px(8).gap(5).items_center().rounded(6).bg(C.violet + "22")
-          .text_size(11).text_color(C.violet)
-          .child(div().font_semibold().child(tok(totalTokens ?? 0))).child(div().child("tokens")))))
+          .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run(cmd)).child(svg(ic).size(16)))))))
       .child(h_flex().gap(7).items_center().child(toggle(SCOPE, "all", "space", "All spaces", "This space"))
         .child(toggle(WHO, "all", "pinned", "All agents", "Pinned only"))
         .child(div().flex_1()).child(dot("#39a380", 6))
