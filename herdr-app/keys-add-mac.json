@@ -1,3 +1,6 @@
 {
-  "layout:herdr-board": { "cmd-shift-b": "layout.toggle:side-panel" }
+  "layout:herdr-board": {
+    "cmd-shift-b": "layout.toggle:side-panel",
+    "cmd-shift-j": "layout.toggle:board-cards"
+  }
 }

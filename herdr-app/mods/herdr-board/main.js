@@ -51,6 +51,17 @@ const toggle = (key, off, on, offLabel, onLabel) => {
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
     .on_click(() => setShared(key, now ? off : on));
 };
+// Shows or hides a layout node (layout.toggle); null when this layout has no such node.
+const panelChip = (id, name, what, key) => {
+  const node = find(layout(), id);
+  if (!node) return null;
+  const shown = !node.hidden;
+  return chip(shown ? `Hide ${name}` : name, shown).id(`chip-${id}`).cursor_pointer().flex_none()
+    .hover(s => s.border_color(C.violet + "88"))
+    .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+    .tooltip(`Show or hide ${what} (${key})`)
+    .on_click(() => run("layout.toggle", { id }));
+};
 const SCOPE = "herdr-board.scope", WHO = "herdr-board.agents", HIDDEN = "herdr-board.hidden", SEATS = "herdr-board.seats";
 
 // Drops what an agent puts before its title: a status glyph or spinner and the separator
@@ -634,7 +645,10 @@ export default class Board extends View {
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run(cmd)).child(svg(ic).size(16)))))))
       .child(h_flex().gap(7).items_center().child(toggle(SCOPE, "all", "space", "All spaces", "This space"))
         .child(toggle(WHO, "all", "pinned", "All agents", "Pinned only"))
-        .child(div().flex_1()).child(dot("#39a380", 6))
+        .child(div().flex_1())
+        // Folds the board cards below this header away and back (layout node "board-cards"); also cmd-shift-j.
+        .when(Boolean(find(layout(), "board-cards")), el => el.child(panelChip("board-cards", "Board", "the agent board", "⌘⇧J").mr(6)))
+        .child(dot("#39a380", 6))
         .child(div().text_size(10).text_color(C.muted).child("Live updates")));
     if (role === "terminals") {
       const tab = active?.tabs.find(t => t.active);
@@ -643,16 +657,7 @@ export default class Board extends View {
         .child(div().text_size(11).text_color(C.muted).child(`${active?.name ?? ""} / ${tab?.name ?? ""}`))
         .child(div().flex_1())
         // Shows or hides the right Files panel (layout node "side-panel"); also cmd-shift-b.
-        .child((() => {
-          const side = find(layout(), "side-panel");
-          if (!side) return div().text_size(10).text_color(C.muted).child("TERMINALS");
-          const shown = !side.hidden;
-          return chip(shown ? "Hide Files" : "Files", shown).id("chip-side-panel").cursor_pointer()
-            .hover(s => s.border_color(C.violet + "88"))
-            .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-            .tooltip("Show or hide the Files panel (⌘⇧B)")
-            .on_click(() => run("layout.toggle", { id: "side-panel" }));
-        })());
+        .child(panelChip("side-panel", "Files", "the Files panel", "⌘⇧B") ?? div().text_size(10).text_color(C.muted).child("TERMINALS"));
     }
     if (role === "pane") {
       const p = panes().find(p => p.pane === props()?.pane);
