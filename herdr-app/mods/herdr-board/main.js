@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { MACHINE } from "./config.js";
-import { agents, terminals, machines, spaces, panes, props, run, theme, shared, setShared, window, layout, settings, openOverlay, closeOverlay, hc, exec, checking } from "herdr";
+import { agents, terminals, machines, spaces, panes, props, run, theme, shared, setShared, window, layout, settings, openOverlay, closeOverlay, hc, exec, checking, notify } from "herdr";
 
 // 1:05, 12:40, 1:02:09
 function clock(ms) {
@@ -16,6 +16,10 @@ const prefixOf = (address) => (address.includes("/") ? address.slice(0, address.
 const labelId = (k, key) => { const v = k.labels?.[key]; return v ? prefixOf(k.address) + v : null; };
 // exec on the OpenRig machine (this computer when MACHINE is null).
 const ON = { on: MACHINE };
+// herdr-resume (~/.local/share/herdr-resume/herdr-resume.mjs on each machine, installed with its
+// Claude Code hooks by the installer): types `claude --resume <session>` into the terminals a
+// reboot turned into plain shells. Run with node -e so the path is that machine's own home.
+const RESUME = 'import(require("url").pathToFileURL(require("path").join(require("os").homedir(),".local","share","herdr-resume","herdr-resume.mjs")).href)';
 const delay = (cx, ms) => new Promise(r => cx.timer.after(ms, () => r()));
 
 function find(node, id) {
@@ -196,6 +200,32 @@ export default class Board extends View {
     if (checking()) return;
     this.fetchSeats(cx);
     cx.timer.every(15000, (cx) => { if (window()?.visible !== false) this.fetchSeats(cx); });
+    this.resumeAgents(cx);
+  }
+
+  // After a reboot, bring Claude Code back into its terminals (herdr-resume, see RESUME): once per
+  // machine, on this computer and the OpenRig machine, as soon as each is connected (up to 3 min).
+  resumeAgents(cx) {
+    const left = new Set([null, MACHINE ?? null]);
+    let ticks = 0;
+    const tryNow = (cx) => {
+      for (const m of [...left]) {
+        if (m !== null && machines().find(x => x.name === m)?.layout !== "ready") continue;
+        left.delete(m);
+        cx.spawn(async () => {
+          try {
+            const r = await exec("node", ["-e", RESUME, "resume"], { timeout: 60000, ...(m ? { on: m } : {}) });
+            const done = (r.stdout ?? "").split("\n").filter(l => l.startsWith("resumed ")).length;
+            if (done) notify({ title: "Claude Code resumed", body: `${done} session${done > 1 ? "s" : ""} on ${m ?? "this computer"} picked up where they stopped before the restart.` });
+            if (r.stdout?.includes("couldn't")) console.log(`herdr-board resume: ${r.stdout}`);
+          } catch (e) {
+            console.log(`herdr-board resume on ${m ?? "this computer"}: ${e}`);
+          }
+        });
+      }
+    };
+    tryNow(cx);
+    if (left.size) cx.timer.every(5000, (cx) => { if (left.size && ++ticks <= 36) tryNow(cx); });
   }
 
   // OpenRig seat activity (only when some live terminal is a seat view), for seat panes

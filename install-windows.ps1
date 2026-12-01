@@ -55,11 +55,28 @@ foreach ($m in @("herdr-board", "tab-notes", "tmux-prefix")) {
 }
 Write-Host "Copied layout herdr-board and mods herdr-board, tab-notes, tmux-prefix"
 
-# On Windows, OpenRig and the agents run in WSL (Herdr machine "wsl"): point the board there.
+# On Windows, OpenRig and the agents run in WSL: point the board at that Herdr machine.
+# Its name is whatever it was added as: "wsl" (as in the README), else "local-wsl" if that exists.
+$wslMachine = "wsl"
+try {
+  $names = @((& hc ls --json 2>$null | ConvertFrom-Json).machines | ForEach-Object { $_.name })
+  if ($names -notcontains "wsl" -and $names -contains "local-wsl") { $wslMachine = "local-wsl" }
+  elseif ($names -notcontains "wsl") { Write-Warning "No Herdr machine named wsl or local-wsl; the board will use 'wsl'. Add it with: hc machine add --via `"wsl.exe -d Ubuntu -e sh -c`" --name wsl" }
+} catch { }
 $cfg = Join-Path $HerdrHome "mods\herdr-board\config.js"
-$cfgText = [IO.File]::ReadAllText($cfg).Replace('export const MACHINE = null;', 'export const MACHINE = "wsl";')
+$cfgText = [IO.File]::ReadAllText($cfg).Replace('export const MACHINE = null;', "export const MACHINE = `"$wslMachine`";")
 [IO.File]::WriteAllText($cfg, $cfgText, (New-Object Text.UTF8Encoding($false)))
-Write-Host 'herdr-board/config.js: MACHINE = "wsl"'
+Write-Host "herdr-board/config.js: MACHINE = `"$wslMachine`""
+
+# herdr-resume: after a reboot, Herdr brings terminals back as plain shells; this types
+# `claude --resume <session>` into them. Claude Code hooks record which session ran where.
+# Installed on Windows and in WSL (needs node on each; the board runs it when Herdr starts).
+$resume = Join-Path $here "herdr-resume\herdr-resume.mjs"
+if (Get-Command node -ErrorAction SilentlyContinue) { & node $resume install } else { Write-Warning "herdr-resume: node not found on Windows; Claude Code sessions here won't come back after a reboot." }
+try {
+  $wslResume = (& wsl.exe -d Ubuntu -e wslpath -a ($resume -replace '\\', '/')) -join ""
+  & wsl.exe -d Ubuntu -e sh -c "node '$wslResume' install"
+} catch { Write-Warning "herdr-resume: couldn't install it in WSL ($($_.Exception.Message))." }
 
 # my-spaces: this Herdr's own `spaces` mod, cloned here, plus the OpenRig badge and button
 # (my-spaces.patch.json). Herdr's code isn't shipped in this repo. Needs Herdr open.

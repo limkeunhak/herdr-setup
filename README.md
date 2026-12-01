@@ -14,6 +14,7 @@ macOS와 Windows(WSL2) 설치 방법이 따로 있습니다.
 | 탭 메모 (`tab-notes`) | 탭마다 따로 쓰는 마크다운 메모 패널. 탭을 닫으면 그 메모도 지워집니다. 설치는 되지만 `herdr-board` 레이아웃에는 넣지 않았습니다 |
 | Ctrl+B 단축키 (`tmux-prefix`) | `Ctrl+B` 다음 `v` 오른쪽 나누기, `s` 아래 나누기, `h j k l` 창 이동, `c` 새 탭, `?` 전체 목록 |
 | 레이아웃 (`herdr-board`) | 왼쪽 사이드바, 위 보드(경계선을 끌어 높이 조절), 아래 터미널, 오른쪽 파일 목록(Files). 파일 목록은 지금 쓰는 터미널의 폴더를 보여 주고, 터미널 위 `Hide Files` 버튼이나 macOS의 `⌘⇧B`로 숨기고 다시 보입니다. 위 보드도 보드 머리글의 `Live updates` 왼쪽 `Hide Board` 버튼이나 macOS의 `⌘⇧J`로 접고 펼 수 있습니다 |
+| 재부팅 뒤 이어 하기 (`herdr-resume`) | PC를 다시 켜면 Herdr는 터미널을 셸로만 되살리고 Claude Code는 다시 실행하지 않습니다. Claude Code 훅이 어느 터미널에서 어느 세션이 돌았는지 기록해 두고, Herdr가 켜질 때 보드가 그 셸에 `claude --resume <세션>`을 원래 폴더·옵션으로 입력합니다. 정상 종료한 세션은 기록이 지워져 다시 열리지 않습니다. Windows와 WSL(또는 Mac)에 node가 있어야 합니다 |
 
 | 파일 | 용도 |
 |---|---|
@@ -22,6 +23,7 @@ macOS와 Windows(WSL2) 설치 방법이 따로 있습니다.
 | `install-windows.ps1` | Windows: 같은 일 + 보드가 WSL을 보도록 설정, PowerShell용 `rig` 래퍼 설치 |
 | `windows/` | PowerShell·cmd에서 WSL 안의 `rig`·`openrig-tui`를 실행하는 `.cmd` 래퍼 |
 | `setup-wsl.sh` | Windows의 WSL 안에 tmux·Node 22·Claude Code·OpenRig 설치, Herdr가 찾도록 `/usr/local/bin`에 링크 |
+| `herdr-resume/` | 재부팅 뒤 이어 하기 스크립트. 설치 스크립트가 `~/.local/share/herdr-resume/`에 복사하고 `~/.claude/settings.json`에 훅을 더합니다(원래 파일은 `settings.json.bak-herdr-resume`) |
 | `docs/` | 실제 환경에서 점검한 결과 |
 
 두 설치 스크립트 모두 바꾸는 파일을 Herdr 설정 폴더의 `backup-before-herdr-board-<시각>`에 먼저 백업하고,
@@ -93,7 +95,7 @@ claude                   # 한 번 로그인 후 /exit
 ### 2. Windows 준비
 1. [Herdr 앱](https://herdr.dev)을 설치하고 **한 번 실행**합니다.
 2. D2Coding 글꼴을 설치합니다: https://github.com/naver/d2codingfont/releases
-3. PowerShell에서 WSL을 Herdr에 연결합니다. 이름은 꼭 `wsl`로 하세요.
+3. PowerShell에서 WSL을 Herdr에 연결합니다. 이름은 `wsl`로 하세요(설치 스크립트는 `local-wsl`도 찾습니다).
    ```powershell
    hc machine add --via "wsl.exe -d Ubuntu -e sh -c" --name wsl
    ```
@@ -152,6 +154,7 @@ rig doctor
 - **한글 자간:** Herdr가 시스템에 설치된 D2Coding `.ttc`를 시작할 때 못 읽으면 다른 글꼴로 바뀌어 한글 자간이 벌어집니다. `install-mac.sh`는 그래서 D2Coding `.ttf` 두 개를 Herdr 설정 폴더의 `fonts/`에도 복사합니다(Herdr가 시작할 때마다 읽는 곳). Windows에서 같은 증상이 나오면 릴리스 zip의 `D2Coding/` 안 `.ttf` 두 개를 Herdr 설정 폴더(보통 `%USERPROFILE%\.config\herdr-app`)의 `fonts\`에 넣으세요.
 - **Spaces `+`와 WSL:** Spaces 제목 옆 `+`는 공간을 Windows(이 컴퓨터)에 만듭니다. WSL 안에 만들려면 컴퓨터 목록의 `wsl` 옆 `+`를 쓰세요. 둘 다 Windows 폴더 선택 창을 쓰는데, 이 창은 시작 폴더를 정할 수 없어서 WSL 홈을 즐겨찾기에 고정해 둡니다. WSL 다른 배포판이나 네트워크 폴더를 고르면 공간을 만들지 않고 알림만 띄웁니다.
 - **OpenRig 레이아웃과 글꼴:** OpenRig의 `rig terminal open`이 만드는 `rig` 레이아웃에는 글꼴 설정이 없을 수 있습니다. 한글 자간이 벌어지면 그 레이아웃 파일 맨 위에 `"font": "D2Coding"`을 넣으세요.
+- **재부팅 뒤 이어 하기:** 기록은 `~/.local/state/herdr-resume/<터미널>.json`에 있습니다. 다시 열고 싶지 않은 세션이 있으면 그 파일을 지우세요. 훅을 넣기 전에 시작한 세션은 설치할 때 함께 기록합니다. OpenRig 팀원(tmux 안)은 OpenRig가 복원하므로 기록하지 않습니다.
 - **되돌리기:** Herdr에서 `Ctrl+Shift+L`로 다른 레이아웃을 고르면 됩니다. 설치 전 상태는 백업 폴더에 있습니다.
 
 ## 출처와 라이선스

@@ -161,6 +161,11 @@ else
   echo "WARNING D2Coding .ttf files not found (brew install --cask font-d2coding); Korean spacing may be wide"
 fi
 
+# herdr-resume: after a reboot, Herdr brings terminals back as plain shells; this types
+# `claude --resume <session>` into them (Claude Code hooks record which session ran where).
+if command -v node >/dev/null; then node "$here/herdr-resume/herdr-resume.mjs" install
+else echo "WARNING node not found: Claude Code sessions won't come back after a reboot"; fi
+
 if [ "$switch" = 1 ] && command -v herdr-app >/dev/null; then
   for m in herdr-board my-spaces my-files tab-notes tmux-prefix; do herdr-app check "$home/mods/$m" | head -1; done
   herdr-app do layout.switch --name herdr-board >/dev/null && echo "Switched Herdr to the herdr-board layout."
